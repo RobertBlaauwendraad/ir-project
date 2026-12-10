@@ -1,0 +1,8 @@
+# OWI Diagnostic: index-integrity
+# Generated: 2026-05-21T14:10:57.790049Z
+# Script: scripts/owi_diagnostics.py --probe index-integrity
+
+bm25_index_dir=data/owi_bm25_index
+VERDICT: ERROR
+ERROR: BM25 index directory not found at data/owi_bm25_index
+NOTE: Run this probe on the csedu cluster where the index is accessible.

@@ -1,0 +1,8 @@
+# OWI Diagnostic: cache-inventory
+# Generated: 2026-05-21T14:10:52.467565Z
+# Script: scripts/owi_diagnostics.py --probe cache-inventory
+
+cache_dir=data/retrieval_cache/owi
+VERDICT: N/A
+NOTE: No OWI cache directory found. Cache is empty — no staleness risk.
+NOTE: Run experiments on the cluster to populate the cache.

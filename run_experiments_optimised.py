@@ -227,7 +227,7 @@ def setup_environment(logger: logging.Logger, device: str,
     _splade = pyt_splade.Splade(
         model=splade_model,
         device=device,
-        max_length=128
+        max_length=256
     )
 
     # Dataset

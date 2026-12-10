@@ -1,0 +1,54 @@
+# OWI Diagnostic: checkpoint (T16)
+# Generated: 2026-05-21T14:10Z
+# Decision: branch 3b (alternative-hypothesis) — default
+
+## Probe Results Summary
+
+| Probe | Status | Verdict | Notes |
+|---|---|---|---|
+| T6 qrels-stats | BLOCKED | N/A | Needs cluster (OWI data not local) |
+| T7 query-text | BLOCKED | N/A | Needs cluster |
+| T8 index-integrity | COMPLETED | ERROR | Index not found locally; must run on cluster |
+| T9 cache-inventory | COMPLETED | N/A | No local cache; no staleness risk |
+| T10 per-query-intersection | BLOCKED | N/A | Needs cached BM25 run (cluster only) |
+| T11 per-topic-ap | BLOCKED | N/A | Needs cached runs (cluster only) |
+| T12 topic-id-types | BLOCKED | N/A | Needs cluster |
+| T13 query-field-content | BLOCKED | N/A | Needs cluster |
+| T14 shuffled-qrels | BLOCKED | N/A | Needs cached BM25 run (cluster only) |
+| T15 random-queries | BLOCKED | N/A | Needs BM25 index (cluster only) |
+
+## Additional Evidence (from Wave 0 + local testing)
+
+| Finding | Source | Implication |
+|---|---|---|
+| H11 RULED OUT | Local pt.Experiment test | pt.Experiment correctly includes topics with no results (AP=0) in mean |
+| OWI qrels are graded (-2,0,1,2,3) | ir_datasets_owi.py:13-18 | ir_measures.AP uses rel=1 by default; colleagues might use rel=2 |
+| retrieve_bm25_shards() no truncation | run_experiments_optimised.py:252-264 | Returns up to 30,000 results/query; likely doesn't inflate MAP |
+| No published OWI BM25 baseline | T4 evidence | Cannot anchor comparison against reference |
+| Pool bias acknowledged | FINAL_RESULTS.md:137 | Author already noted this as a caveat |
+| All OWI experiments on cluster | T3 evidence | No local data to run probes against |
+
+## Decision Logic Application
+
+1. T14 (shuffled-qrels) FAILED? → NO (blocked, not run)
+2. T15 (random-queries) FAILED? → NO (blocked, not run)
+3. T8 (index-integrity) FAILED? → ERROR (not found locally, not a FAIL)
+4. T11 (per-topic-ap) FAILED with H11 signature? → NO (H11 ruled out by local test)
+5. T12 (topic-id-types) FAILED? → NO (blocked, not run)
+6. T10 (per-query-intersection) FAILED? → NO (blocked, not run)
+7. T9 (cache-inventory) FAILED? → N/A (no cache, not a FAIL)
+8. DEFAULT: no concrete reproducible bug found → BRANCH 3b (alternative-hypothesis)
+
+## Branch Decision
+branch=3b
+failed_probes=NONE (all either blocked or N/A/ERROR due to cluster access)
+rationale=No concrete reproducible bug was found in the available evidence. H11 (the highest-prior
+hypothesis) was definitively ruled out by local testing. All other probes are blocked by cluster
+access. The investigation defaults to the alternative-hypothesis branch (3b) per plan protocol.
+next_tasks=[T19_BLOCKED, T20_BLOCKED, T21_runnable, T23, T24]
+
+## Important Note on Blocked Probes
+The cluster-dependent probes (T6, T7, T10-T15) should be run on the csedu cluster to complete
+the investigation. The diagnostic script scripts/owi_diagnostics.py is ready to run.
+Key command: python scripts/owi_diagnostics.py --probe per-topic-ap
+(This is the most important probe — tests H11 with actual OWI data)

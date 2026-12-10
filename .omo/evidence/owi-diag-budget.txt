@@ -1,0 +1,3 @@
+N=2
+date=2026-05-21T13:14:08Z
+rationale=Atlas default proposal; user may override before Wave 4 (T22). Wave 4 only reached if concrete bug found in Waves 1-2.

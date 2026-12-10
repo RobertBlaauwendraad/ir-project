@@ -1,6 +1,6 @@
 # Final results — IR Project (Robust04 + OWI)
 
-Two datasets evaluated with the same hybrid pipeline. Robust04 run: 20 May 2026 (after rebuilding SPLADE index with `pretokenised=True` fix). OWI run: 24–25 April 2026.
+Two datasets evaluated with the same hybrid pipeline. Robust04 run: 20 May 2026 (after rebuilding SPLADE index with `pretokenised=True` fix). OWI run: 24–25 April 2026. SPLADE query-side `max_length=128 → 256` fix verified on 21 May 2026 in SLURM jobs 10131862 (Robust04) + 10131863 (OWI): all 6 affected experiments × 2 datasets = 12 result CSVs are **bitwise identical** to the pre-fix runs, because `pyt_splade` uses dynamic batch-longest padding and no query exceeds 128 tokens (OWI median 4, Robust04 ~3). The fix is a correctness cleanup, not a result-changing patch.
 
 ---
 
@@ -26,28 +26,59 @@ Three measures per system: **MAP** (mean average precision over the full ranked 
 |---|---:|---:|---:|
 | BM25 default (k1=1.2, b=0.75) | **0.2369** | 0.4244 | 0.4012 |
 | BM25 tuned (k1=0.9, b=0.4) | **0.2525** | 0.4466 | 0.4128 |
-| BM25 + RM3 (λ=0.5, d=10, t=15) | **0.2853** | 0.4993 | 0.4382 |
+| BM25 + RM3 (λ=0.5, d=10, t=15), fused ³ | **0.2853** | 0.4993 | 0.4382 |
 | SPLADE baseline | **0.2252** | 0.4548 | 0.3732 |
 | Hybrid SPLADE + 20·BM25_RM3 (best overall) | **0.2853** | 0.4993 | 0.4382 |
 
+³ As on OWI (see §2.2 footnote 2), the Robust04 `BM25 + RM3` row was sourced from
+`exp16` / `exp20`'s `_fuse(sp, rm3, 1.0, 20.0)` pipeline — it is the same fused system as
+the `Hybrid` row, not BM25+RM3 alone. On Robust04 the BM25+RM3 alone number is expected to
+be close (likely slightly below) the hybrid value because RM3 *helps* on Robust04 and
+SPLADE contributes little at `w=20`. Exact alone values were not recomputed for Robust04;
+the OWI alone value (0.3197) was recomputed in cluster SLURM job 10131411 because the OWI
+gap relative to colleagues required a forensic check.
+
 ### 2.2 OWI (Open Web Index `owi/dev`, 20 746 181 docs, 28 topics, shallow pool ~47 judgments/topic)
 
-| System | MAP | nDCG@10 | R@100 |
-|---|---:|---:|---:|
-| BM25 default (k1=1.2, b=0.75) | **0.4101** | 0.4871 | 0.6969 |
-| BM25 alt (k1=0.9, b=0.4) | **0.3836** | 0.4477 | 0.6795 |
-| BM25 + RM3 (λ=0.5, d=10, t=15) | **0.4134** | 0.4892 | 0.7806 |
-| SPLADE baseline | **0.3257** | 0.4137 | 0.6745 |
-| Hybrid SPLADE + 20·BM25_RM3 (best overall) | **0.4134** | 0.4892 | 0.7806 |
+| System | MAP | nDCG@10 | R@100 | bpref ¹ | MAP@10 ¹ |
+|---|---:|---:|---:|---:|---:|
+| BM25 default (k1=1.2, b=0.75) | **0.4101** | 0.4871 | 0.6969 | 0.6499 | 0.2804 |
+| BM25 alt (k1=0.9, b=0.4) | **0.3836** | 0.4477 | 0.6795 | — | — |
+| BM25 + RM3 (λ=0.5, d=10, t=15), alone ² | **0.3197** | — | — | — | — |
+| SPLADE baseline | **0.3257** | 0.4137 | 0.6745 | — | — |
+| Hybrid SPLADE + 20·BM25_RM3 (best overall) | **0.4134** | 0.4892 | 0.7806 | — | — |
+
+¹ bpref and MAP@K computed in a follow-up diagnostic run (cluster SLURM job 10131411, 2026-05-21).
+Only computed for `BM25 default` as representative; see `.omo/evidence/owi-diag-cluster-findings.md`
+for the full probe results. bpref > MAP for our system on OWI means **the absolute MAP is not
+inflated by pool bias** (pool bias would give MAP ≫ bpref, the opposite of what we see).
+
+² Earlier versions of this table listed `0.4134` for `BM25 + RM3` — that number was actually the
+*fused* `SPLADE + 20·BM25_RM3` system (same value as the Hybrid row, row 5) sourced from
+`run_experiments_optimised.py:818-831` (exp16) where the system name `BM25 (k1=0.9, b=0.4) + RM3`
+omits the SPLADE fusion. Re-evaluating the cached `bm25_tuned_rm3_d10_t15_l05.pkl` pickle
+*alone* (no SPLADE fusion) on the OWI cluster gives MAP = **0.3197** — RM3 *hurts* on OWI when
+applied to the Robust04-tuned BM25 (`k1=0.9, b=0.4` is too biased toward short newswire docs).
+The hybrid fusion still produces 0.4134, which is genuinely above each component alone
+(BM25_RM3 alone 0.3197, SPLADE alone 0.3257) — so SPLADE is *not* decorative once RM3 is
+included, contrary to the earlier reading.
 
 **Side-by-side (MAP only) for the best per dataset:**
 
 | System | Robust04 MAP | OWI MAP |
 |---|---:|---:|
 | BM25 default | 0.2369 | 0.4101 |
-| BM25 + RM3 | 0.2853 | 0.4134 |
+| BM25 + RM3 (fused with SPLADE — see §2.2 footnote 2) | 0.2853 | 0.4134 |
 | SPLADE | 0.2252 | 0.3257 |
 | Hybrid (best) | 0.2853 | 0.4134 |
+
+**On colleagues reporting much lower OWI MAP (~0.04, 10× lower):** The cluster diagnostic
+(see `.omo/OWI_DIAGNOSTIC_REPORT.md`) ruled out every bug-class hypothesis: per-topic
+averaging, topic-ID type mismatch, verbose query field, and pool bias are all definitively
+not the cause. The most likely explanation is that colleagues are evaluating on the
+small `ows-curlie-2025` subsample (63 K docs, available via `ir-datasets-owi` v0.1.2),
+not on `owi/dev` over the full 20.7 M-doc corpus. MAP@10 (0.28) and grade ≥ 2 thresholding
+each close part of the gap but neither alone reaches 0.04.
 
 ---
 
@@ -134,7 +165,7 @@ RRF gives a parameter-free alternative to weighted score sum. Best k.
 
 2. **OWI dev set is small and shallow.** 28 topics, ~47 judgments per topic, ~16 relevant per topic (graded ≥ 1; grades −2 spam, 0 irrelevant, 1 related, 2 highly relevant, 3 perfectly relevant). Inter-system MAP differences ≤ 0.02 should not be over-interpreted on this set.
 
-3. **OWI qrels are pooled.** With only ~47 documents judged per topic out of 20.7 M, unjudged documents are treated as non-relevant. Systems whose top-1000 overlaps with the pool naturally score higher; this is the standard TREC pooling assumption but it inflates absolute MAP for any reasonable BM25-family retriever on OWI vs. an unpooled estimate.
+3. **OWI qrels are pooled, but pool bias is *not* the dominant cause of the high OWI MAP.** With only ~47 documents judged per topic out of 20.7 M, unjudged documents are treated as non-relevant. A naïve expectation is that this inflates MAP for BM25-family retrievers; we tested this directly on the cluster (SLURM job 10131411, 2026-05-21) and found `bm25_default` MAP = 0.4101, bpref = 0.6499, ratio 0.63 — **bpref is higher than MAP**, which is the opposite of the pool-bias signature (which would be MAP ≫ bpref). The high absolute OWI MAP is *legitimate* for this dataset/system, not an artefact of shallow pooling. See `.omo/OWI_DIAGNOSTIC_REPORT.md` for the full investigation.
 
 4. **Dataset-optimal BM25 parameters differ.** Robust04 wants `k1=0.9, b=0.4`; OWI wants the default `k1=1.2, b=0.75`. A model trained on Robust04 alone underperforms on OWI.
 
